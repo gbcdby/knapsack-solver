@@ -44,6 +44,7 @@ node tools/bench/dump-pixels.js
 node tools/bench/eval-dot-locate.js
 node tools/bench/eval-dot-recog.js --save out/recog-dump-base.json   # 存基线
 node tools/bench/eval-dot-recog.js --diff out/recog-dump-base.json   # 对比
+node tools/bench/solve-bench.js --case 真武联动 --sec 5 --trials 1 --workers 2   # 求解引擎对拍（复用共享核心）
 ```
 
 依赖：`npm install`（本目录，仅 pngjs）。各命令的详细说明见对应文件头注释。

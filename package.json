@@ -1,0 +1,13 @@
+{
+  "name": "knapsack-solver",
+  "version": "0.1.0",
+  "private": true,
+  "description": "纯网页端《我要当老祖》法宝背包布局求解工具（无构建步骤）",
+  "scripts": {
+    "test": "node tools/test-fp-group.js && node tools/test-solver.js",
+    "test:solver": "node tools/test-solver.js",
+    "test:fp": "node tools/test-fp-group.js",
+    "bench:solve": "node tools/bench/solve-bench.js --sec 5 --trials 1 --workers 2"
+  },
+  "license": "Apache-2.0"
+}

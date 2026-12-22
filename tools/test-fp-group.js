@@ -148,22 +148,62 @@ function eq(a, b, msg) {
 	);
 }
 
-/* ---- 冲突组枚举：12 组 25 件（CONTEXT.md 线二·三的事实） ---- */
+/* ---- 冲突组枚举：当前图鉴共 13 组 27 件；每组都必须有指纹且覆盖组内全部名称 ---- */
 const groups = fpGroupKeys();
-eq(groups.length, 12, "冲突组数量");
+eq(groups.length, 13, "冲突组数量");
 eq(
 	groups.reduce((n, [, names]) => n + names.length, 0),
-	25,
+	27,
 	"冲突组法宝件数",
 );
+for (const [key, names] of groups) {
+	const refs = SCAN_FP_REFS[key] || [];
+	ok(refs.length > 0, `冲突组有指纹覆盖：${key}`);
+	for (const name of names) {
+		ok(refs.some((ref) => ref.name === name), `指纹覆盖名称：${key} / ${name}`);
+	}
+}
+for (const [key, refs] of Object.entries(SCAN_FP_REFS)) {
+	const names = groups.find(([k]) => k === key)?.[1] || [];
+	ok(refs.every((ref) => names.includes(ref.name)), `指纹不引用组外名称：${key}`);
+}
+{
+	const refs = SCAN_FP_REFS["金|四格/I|red"] || [];
+	eq(refs.map((r) => r.name), ["金辉裂穹", "北斗天罡枪"], "金系四格/I红色冲突组补齐两件模板");
+	ok(refs.every((r) => r.sig.length === 64 && r.sigLegacy.length === 16 && r.synthetic === true), "金系补充模板结构与来源标记正确");
+	ok(
+		refs.length === 2 && scanFpDiff(refs[0].sig, refs[1].sig) > 2 * refs[0].maxDiff,
+		"金系补充模板类间距大于两倍阈值（最大 24 留有余量）",
+	);
+}
 
-/* ---- fpTruthIndex：真实 truth 文件建索引 ---- */
+/* ---- fpTruthIndex：内联 truth 夹具建索引（不依赖被 gitignore 的私有图库） ---- */
 const truthDir = path.join(ROOT, "test_images/truth");
-const truths = fs
-	.readdirSync(truthDir)
-	.filter((f) => f.endsWith(".json"))
-	.slice(0, 10)
-	.map((f) => JSON.parse(fs.readFileSync(path.join(truthDir, f), "utf8")));
+const hasPrivateTruth = fs.existsSync(truthDir);
+const truths = hasPrivateTruth
+	? fs
+			.readdirSync(truthDir)
+			.filter((f) => f.endsWith(".json"))
+			.slice(0, 10)
+			.map((f) => JSON.parse(fs.readFileSync(path.join(truthDir, f), "utf8")))
+	: [
+			{
+				file: "fixture-a.json",
+				rows: 2,
+				cols: 2,
+				pieces: [
+					{ name: "甲", cells: [[0, 0]] },
+					{ name: "乙", cells: [[0, 1], [1, 1]] },
+					{ name: "", cells: [[1, 0]] },
+				],
+			},
+			{
+				file: "fixture-b.json",
+				rows: 1,
+				cols: 2,
+				pieces: [{ name: "甲", cells: [[0, 0]] }],
+			},
+		];
 const idx = fpTruthIndex(truths);
 const expectCnt = new Map();
 truths.forEach((t) =>
@@ -182,6 +222,7 @@ idx.forEach((list, name) => {
 	);
 });
 ok(idxTotal > 0, "truth 索引非空");
+if (!hasPrivateTruth) console.log("提示：未发现 test_images/truth，已使用内联夹具验证索引逻辑（识别精度回归需私有图库）。");
 
 /* ---- fpMedian / fpAggSigs：中位数与类内离散度 ---- */
 eq(fpMedian([1, 5, 9]), 5, "奇数中位数");
@@ -379,6 +420,17 @@ eq(
 	"fpParseRefs 往返保留 samples",
 );
 eq(parsed.fpRefs["木|四格/田|red"][1].sigVar, undefined, "旧条目往返无 sigVar");
+{
+	// 官方图标派生模板的 synthetic 来源标记必须跨序列化保留
+	const synText = scanFpRefsSerialize({
+		dotTypes: SCAN_DOT_TYPES,
+		scanRec: SCAN_REC,
+		fpGroups: new Map([["金|四格/I|red", [{ name: "测", quality: 4, maxDiff: 24, synthetic: true, sig: sigA, sigLegacy: sigA }]]]),
+		typeModel: null,
+		pixelModel: null,
+	});
+	ok(synText.includes("synthetic: true"), "序列化保留 synthetic 来源标记");
+}
 
 /* ---- 歧义格识别预填：annRecMap / annRecPrefill ---- */
 const recPieces = [

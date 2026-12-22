@@ -315,6 +315,17 @@ main {
 	color: var(--text);
 }
 
+/* 定制联动计分说明：始终可见，避免“超高分”只在日志里出现时显得突兀 */
+.special-synergy-hint {
+	margin-top: 0.6em;
+	padding: 0.45em 0.65em;
+	border-left: 3px solid var(--accent);
+	border-radius: 4px;
+	background: var(--accent-ring);
+	color: var(--text);
+	line-height: 1.55;
+}
+
 .board-scroll {
 	display: flex;
 }
