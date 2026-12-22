@@ -218,7 +218,7 @@
 								id="worker-count"
 								class="num-input worker-count"
 								type="number"
-								min="2"
+								min="1"
 								value="2" />
 						</span>
 					</div>
@@ -239,6 +239,9 @@
 					>
 					<button class="btn-primary calc-btn">开始计算</button>
 				</div>
+				<p class="board-hint special-synergy-hint">
+					定制联动加分：体系红色【真武神镯】只要与至少一件相邻单格【大力丸】接触，每件神镯额外获得 100×常规属性满分的奖励（同一件神镯只计一次；优先于填满与常规属性）。
+				</p>
 			</div>
 
 			<div class="panel log-panel">
@@ -375,6 +378,13 @@
 		<script src="script/scan-core.js"></script>
 		<!-- OpenCV 懒加载器（与 tools/法宝图标指纹提取工具.html 共用） -->
 		<script src="script/opencv-loader.js"></script>
+		<!-- 主页面按职责拆分的经典脚本：基础层 → 求解核心 → 搜索 Worker → 各界面层 → 启动入口 -->
+		<script src="script/app-base.js"></script>
+		<script src="script/solver-core.js"></script>
+		<script src="script/solver-engine.js"></script>
+		<script src="script/library-ui.js"></script>
+		<script src="script/calc-ui.js"></script>
+		<script src="script/scan-ui.js"></script>
 		<script src="script/main.index.js"></script>
 	</body>
 </html>

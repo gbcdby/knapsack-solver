@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node ../test-fp-group.js && node ../test-solver.js",
+    "bench:solve": "node solve-bench.js --sec 5 --trials 1 --workers 2"
   },
   "keywords": [],
   "author": "",

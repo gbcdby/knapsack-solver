@@ -21,6 +21,8 @@ function scanFpRefEntryLines(en) {
 				: " // 通用模板"
 		}`,
 		`\t\t\tmaxDiff: ${en.maxDiff},`,
+		// 官方图标派生的补充模板没有真实截图样本：保留来源标记，避免重写数据文件时变成“看似实测”的条目
+		...(en.synthetic ? ["\t\t\tsynthetic: true, // 官方图标派生，待真实截图校准"] : []),
 		`\t\t\tsig: ${JSON.stringify(en.sig)},`,
 		`\t\t\tsigLegacy: ${JSON.stringify(en.sigLegacy)},`,
 		// 组级提取（冲突组多样本聚合）产出的统计字段，旧条目没有则不输出；

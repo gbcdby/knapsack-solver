@@ -1,10 +1,18 @@
 # 法宝背包求解
 
-纯网页端法宝背包布局求解工具：选好法宝、棋盘与权重后多线程搜索得分最高的摆放方案，支持截图识别导入弟子棋盘。无构建、无外部依赖，浏览器直接打开 `index.html` 即可使用。
+纯网页端法宝背包布局求解工具：选好法宝、棋盘与权重后多线程搜索得分较高的摆放方案，支持截图识别导入弟子棋盘。无构建、无运行时外部依赖，浏览器直接打开 `index.html` 即可使用，也可部署到 GitHub Pages。
+
+## 评分与定制联动（v5）
+
+- 常规评分：同五行法宝上下左右接触时触发自身/邻接加成；最终三项属性分别除以理论极值 `attrsMax` 归一化，再按 攻/防/血 权重加权。权重全 0 按 `1:1:1`。
+- 定制联动（当前仅一条）：**体系·红色真武神镯**只要与至少一件相邻（上下左右接触）的**单格体系·大力丸**接触，每件真武神镯额外获得 `100 × max(1, 常规属性满分)` 的联动分。同一件神镯贴多件大力丸只计一次；大力丸本身不加分；其它体系/名称不触发。
+- 综合分 = 常规属性分 + 联动分。日志里的“总分/常规属性/联动奖励”均以“常规属性满分”为 1 个单位显示，所以触发一次会看到 `联动奖励 100.0000`、总分超过 100。
+- 联动分是比“填满优先/属性优先”更高一层的目标：填满优先的 `fillW` 不包含联动分，因而会优先排出联动，再在同联动次数下比较占格与常规属性；属性优先时同样优先联动。它不是原游戏伤害公式的精确模拟，而是按需求加入的布局启发式奖励。
+- 规则常量与唯一实现位于 `script/solver-core.js` 的 `SYNERGY_RULE` / `engPrepare` / `engContrib` / `engScoreLayout`；Worker 增量计分、主线程全量重评、Node 基准共用同一份代码。
 
 ## 数据产出流程
 
-`index.html` 依赖的数据全部由 `tools/` 下工具产出到 `data/`（**请勿手改**），用 `<script src>` 引入：
+`index.html` 依赖的大部分数据由 `tools/` 下工具产出到 `data/`，用 `<script src>` 引入：
 
 ```
 ① node tools/形状生成工具.js      →  data/shapes.json / shapes.data.js（SHAPES）
@@ -15,13 +23,21 @@
 - ①② 顺序固定（② 读取 ① 的产物）：分别修改脚本顶部的 `shapesObj` / `str` 后运行。`.json` 为数据留档，`.data.js` 供页面引入。
 - ③ 为截图识别配置与图标指纹：由页面工具校准 + `tools/bench/` 回归重训，Chromium 系可直写文件，非 Chromium 复制输出**整体替换**该文件。
 
+**例外：金系四格/I 红色冲突组补充模板。** `data/scan-fp-refs.js` 中 `金|四格/I|red` 的“金辉裂穹 / 北斗天罡枪”两条带 `synthetic: true`，是由《我要当老祖》官方透明图标（`150103.webp` / `250103.webp`，资源版本 2611251802）按 64×64、五阶红色底合成后，用与 `scanCellSig` 相同的 4×4 图标像素均值口径派生；不是真实游戏截图样本。先用已有真实截图的“四格/田”红色模板交叉验证：同名误差 7.9~11.0、最近异名 ≥38.8；本组两条模板间距 49.45，阈值取保守的 24。它补齐了冲突组自动命名覆盖，但未经真实截图图库校准；若识别置信度不足仍会交人工选择，后续拿到真实截图应走指纹工具重新提取并去掉 `synthetic` 标记。再次由工具整体重写 `scan-fp-refs.js` 时需保留这组补充模板。
+
 ## 目录结构
 
 ```
 ├── index.html               ← 主页面
 ├── css/                     ← style.common.css（共用，须先引入）/ style.main.css / style.fp.css
 ├── script/
-│   ├── main.index.js        ← index.html 主逻辑
+│   ├── app-base.js          ← 主页面 DOM 引用、常量、展示工具、法宝列表
+│   ├── library-ui.js        ← 已选列表、方案缓存与回溯、棋盘
+│   ├── solver-core.js       ← 共享纯求解核心：快照/上界/评分/定制联动
+│   ├── solver-engine.js     ← Worker 搜索（贪心+退火+LNS）与源码装配
+│   ├── calc-ui.js           ← 计算控件、Worker 池、错误恢复、canvas/日志展示
+│   ├── scan-ui.js           ← 截图导入弹窗与交互
+│   ├── main.index.js        ← 主页面启动入口（只做 init 编排）
 │   ├── main.fp.js           ← 指纹提取工具主逻辑
 │   ├── scan-core.js         ← 截图识别核心（页面两端与 bench 共用）
 │   ├── scan-bench.js        ← 识别回放与评分（回放 tab 与 node bench 共用）
@@ -34,7 +50,8 @@
 └── tools/
     ├── 形状生成工具.js / 文本图鉴转对象工具.js   ← 改顶部数据后需要重新运行
     ├── 法宝图标指纹提取工具.html               ← 识别指纹管理工具，浏览器直接打开
-    ├── test-fp-group.js     ← 工具页纯逻辑 Node 测试
+    ├── test-fp-group.js     ← 工具页纯逻辑/指纹覆盖 Node 测试（无私有图库也可跑）
+    ├── test-solver.js       ← 求解核心/定制联动 Node 回归测试
     └── bench/               ← Node 端回归/校准管线（refs-section-io.js 为
                                scan-fp-refs.js 段级写回共用工具）
 ```
@@ -80,7 +97,7 @@ node tools/文本图鉴转对象工具.js  # 读取 shapes.json，生成 BLOCKS
 - `node tools/bench/bench.js compare`：对照基线报告逐项回归对比（下降标红）
 - `node tools/bench/bench.js calib-dots`：SCAN_DOT_TYPES 区间校准（圆盘全像素采样 + hue 分水岭簇分析，产出两两零重叠建议区间；经交叠硬校验后 `--yes` 段级写回，交叠即拒绝）
 - `node tools/bench/refingerprint.js`：批量重提全库指纹并收紧组 maxDiff
-- `node tools/bench/solve-bench.js`：求解引擎无头回归（worker_threads 直跑 main.index.js 引擎段，多 seed 对比最优分分布）；`--src HEAD` 跑改动前基线，改动求解算法后用它出前后对比数据
+- `node tools/bench/solve-bench.js`：求解引擎无头回归（worker_threads 直跑共享 `solver-core.js` + `solver-engine.js`，多 seed 对比最终分分布，并逐次用主线程全量重评对拍 Worker 增量分）。支持 `--case 真武联动 --sec 5 --trials 1 --workers 2 --mode lns`、`--mode heuristic`、`--fill-first`。无头基准不能拿旧提交当基线（已移除旧的 `--src HEAD` 源码截取）
 - **模型重训**（SCAN_DOT_TYPES 区间变更入库后必做）：
   ```bash
   node tools/bench/dump-feats.js && node tools/bench/bench.js calib-types && \
@@ -89,6 +106,8 @@ node tools/文本图鉴转对象工具.js  # 读取 shapes.json，生成 BLOCKS
   calib-types / calib-pixel 训练结束打印决策摘要并询问是否段级写回 `data/scan-fp-refs.js`
   （默认 N，只出 `tools/bench/out/` 产物；`--yes` 跳过确认直写，`--no-write` 非交互场景用）。
 - `node tools/test-fp-group.js`：工具页纯逻辑测试，改动工具页逻辑后跑一遍
+- `node tools/test-solver.js`：求解评分、禁用格、真武神镯×大力丸联动正反例测试
+- 项目根目录 `npm test` 依次运行以上两项纯 Node 测试；求解引擎长测另外运行 `solve-bench.js`。
 
 ## 三、文本图鉴格式
 
